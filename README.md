@@ -1,332 +1,640 @@
-# 🤖 Sahra AI — Enterprise Autonomous Multi-Modal AI Backend
+🧠 Sahra AI
 
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.139-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
-[![Ollama](https://img.shields.io/badge/Ollama-Llama_3.1-000000?style=for-the-badge&logo=ollama&logoColor=white)](https://ollama.ai/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+Self-Hosted AI Assistant Backend
 
-**Sahra AI** is an asynchronous, production-ready backend service designed to power an advanced AI assistant ecosystem. Built on top of **FastAPI**, **SQLAlchemy 2.0 (Async)**, **Ollama (Llama 3.1)**, **ChromaDB**, **Redis**, and **ARQ**, Sahra AI delivers real-time streaming WebSocket chat, multi-document RAG (Retrieval-Augmented Generation), automated long-term memory management, real-time web search integration, YouTube video summarization, and distributed background task processing.
+FastAPI · PostgreSQL · Ollama · ChromaDB · Redis · ARQ
 
----
+Sahra AI is an asynchronous Python backend for a self-hosted AI assistant. It combines real-time WebSocket chat, persistent conversations and memory, document-based RAG, web search, YouTube transcript summarization, JWT authentication, vector search, and background task processing.
 
-## 🌟 Key Features
+The project is built around a layered backend architecture with separate API, service, repository, schema, model, database, and core layers.
 
-### 💬 1. Real-Time WebSocket Chat with Live Streaming
-* **Bi-directional WebSockets**: Full-duplex communication with real-time token streaming (`[DONE]` signal termination).
-* **Dynamic Conversation Title Generation**: Automatically creates short, relevant chat titles based on the first prompt using local LLM inference.
-* **Context Preservation**: Seamlessly loads historical messages for continuous context.
-* **System Persona Enforcement**: Robust multi-lingual, mathematical, and technical persona prompting (`LaTeX` formulas, code snippets, objective tone).
+<p align="center">
+</p>
 
-### 🧠 2. Dynamic Long-Term User Memory
-* **Personalized Context Injection**: Stores structured facts about user preferences, identity, and background.
-* **Automated System Prompt Enrichment**: User memory facts are dynamically appended to WebSocket system prompts before starting LLM inference.
-* **CRUD Management**: Complete REST endpoints to retrieve, add, and delete memory records.
+⸻
 
-### 📄 3. Vector RAG Document Intelligence
-* **Multi-Format Parsing**: Extracts text from `PDF` (PyMuPDF), `DOCX` (`python-docx`), and `TXT` files without keeping temp files.
-* **Text Chunking with Overlap**: Chunks documents (`chunk_size=1000`, `overlap=200`) to preserve context boundaries.
-* **ChromaDB Vector Store**: Local persistent vector database embedded with `nomic-embed-text` via Ollama.
-* **Strict Privacy & Security**: Filtered query mechanics ensuring zero multi-tenant data bleed (`user_id` context scope).
-* **Anti-Hallucination Guardrails**: System instructions force the model to answer strictly from provided document excerpts.
+✨ What It Does
 
-### 🎥 4. Map-Reduce YouTube Video Summarizer
-* **Transcript Extraction with Smart Timecoding**: Automatically groups transcripts by video length (1 min, 3 min, or 5 min intervals).
-* **Map-Reduce Architecture**: Long video transcripts exceeding context windows are split into chunks, summarized individually (Map phase), and merged into a cohesive final summary (Reduce phase).
-* **Fault-Tolerant Execution**: Configurable HTTP timeouts for model generation (up to 240s).
+Capability	Description
+💬 Real-Time Chat	WebSocket-based AI conversations with streamed responses
+🧠 User Memory	Persistent user-specific facts injected into the AI context
+📚 Document RAG	Upload PDF, DOCX, and TXT documents and ask questions about them
+🔎 Semantic Search	ChromaDB-based vector retrieval using Ollama embeddings
+🌐 Web Search	Tavily-powered internet search followed by LLM answer generation
+▶️ YouTube	Transcript extraction and AI-powered video summarization
+⚡ Background Jobs	Redis + ARQ worker for asynchronous task processing
+🔐 Authentication	JWT access tokens and bcrypt password hashing
+🚦 Rate Limiting	Request limiting for AI-intensive endpoints
+🧪 Async Testing	Pytest, pytest-asyncio, HTTPX, and isolated SQLite tests
+🐳 Containerized Environment	Docker Compose setup for API, PostgreSQL, Redis, and worker
 
-### 🌐 5. Web Search AI Integration
-* **Tavily AI Integration**: Fetches structured, up-to-date web intelligence and summaries.
-* **Grounding & Citation**: Model synthesizes live web data into clean, structured Russian responses with source attribution.
+⸻
 
-### ⚡ 6. Asynchronous Architecture & Background Queue
-* **ARQ Worker Queue**: Offloads heavy AI computational workloads (transcription, multi-page PDF processing) to background Redis workers.
-* **Non-Blocking Async Stack**: Fully non-blocking standard with `asyncpg`, `aiohttp`, `httpx`, and `redis-py`.
-* **Resilient Rate Limiter**: Token-bucket sliding window rate-limiter over Redis with graceful fallback if Redis goes down.
+🏗️ Architecture
 
----
-
-## 🏗️ System Architecture
-
-```mermaid
-graph TD
-    Client[Client / Web Browser / Frontend]
-    
-    subgraph FastAPI Application Layer
-        API[FastAPI Gateway]
-        Auth[JWT / Password Auth]
-        WS[WebSocket Stream Engine]
-        RAG[RAG Vector Parser]
-        Rate[Redis Rate Limiter]
+flowchart TB
+    Client[Client / Web Browser]
+    Client -->|REST| API[FastAPI API]
+    Client -->|WebSocket| WS[WebSocket Chat]
+    subgraph Application["Application Layer"]
+        API
+        WS
+        Auth[JWT Authentication]
+        Services[Service Layer]
+        Repositories[Repository Layer]
     end
-    
-    subgraph Data & Storage Layer
-        Postgres[(PostgreSQL 15 Database)]
-        Redis[(Redis Cache & Message Queue)]
-        Chroma[(ChromaDB Vector Store)]
+    API --> Auth
+    API --> Services
+    WS --> Services
+    Services --> Repositories
+    subgraph Storage["Storage"]
+        PG[(PostgreSQL)]
+        Chroma[(ChromaDB)]
+        Redis[(Redis)]
     end
-    
-    subgraph Execution & Background Layer
-        ARQ[ARQ Background Worker]
-        Ollama[Ollama LLM Engine - Llama 3.1 / nomic-embed]
+    Repositories --> PG
+    Services --> Chroma
+    API --> Redis
+    subgraph AI["AI & External Services"]
+        Ollama[Ollama]
         Tavily[Tavily Search API]
     end
+    Services --> Ollama
+    Services --> Tavily
+    Redis --> Worker[ARQ Worker]
 
-    Client -->|HTTP / REST| API
-    Client -->|WebSocket| WS
-    API --> Rate
-    Rate --> Redis
-    API --> Auth
-    Auth --> Postgres
-    
-    WS -->|Fetch History & Memory| Postgres
-    WS -->|Stream Inference| Ollama
-    
-    RAG -->|Store Embeddings| Chroma
-    RAG -->|Query Vectors| Chroma
-    Chroma -->|Text Chunks| Ollama
-    
-    API -->|Enqueue Heavy Jobs| Redis
-    Redis --> ARQ
-    
-    API -->|Web Search Request| Tavily
-```
+The application separates HTTP/WebSocket handling from business logic and database access, while Redis/ARQ provides a separate execution path for background jobs.
 
----
+⸻
 
-## 📂 Project Structure
+💬 Real-Time AI Chat
 
-```text
+The main chat interface uses WebSockets to maintain a persistent connection between the client and the backend.
+
+The chat workflow includes:
+
+1. Authenticate the user with JWT.
+2. Establish a WebSocket connection.
+3. Load the conversation and previous messages.
+4. Load user-specific memory.
+5. Build the AI context.
+6. Send the request to Ollama.
+7. Stream the generated response back to the client.
+8. Persist the conversation and messages.
+
+The repository also contains a lightweight browser client demonstrating the WebSocket streaming flow.
+
+Client
+  │
+  │ WebSocket
+  ▼
+FastAPI
+  │
+  ├── Conversation History ──► PostgreSQL
+  │
+  ├── User Memory ───────────► PostgreSQL
+  │
+  └── AI Generation ─────────► Ollama
+                                  │
+                                  ▼
+                           Streamed Response
+                                  │
+                                  ▼
+                               Client
+
+⸻
+
+🧠 Persistent User Memory
+
+Sahra AI stores persistent facts associated with individual users.
+
+Memory records can be managed through the API:
+
+GET     /memory/
+POST    /memory/
+DELETE  /memory/{memory_id}
+
+During chat, stored memory is available to the assistant as part of the user-specific context.
+
+Database queries scope memory records by the authenticated user’s ID.
+
+⸻
+
+📚 Document RAG
+
+Sahra AI implements a document Retrieval-Augmented Generation pipeline using ChromaDB and Ollama embeddings.
+
+Supported formats
+
+* PDF
+* DOCX
+* TXT
+
+Ingestion pipeline
+
+flowchart LR
+    A[Upload Document] --> B[Text Extraction]
+    B --> C[Chunking]
+    C --> D[Ollama Embeddings]
+    D --> E[(ChromaDB)]
+
+Documents are split into overlapping chunks before being stored in the vector database.
+
+The current implementation uses:
+
+* chunk_size = 1000
+* overlap = 200
+* nomic-embed-text for embeddings
+* persistent ChromaDB storage
+* user_id and filename metadata
+
+Question answering
+
+flowchart LR
+    Q[User Question] --> S[Semantic Search]
+    S --> C[Relevant Chunks]
+    C --> P[Context Construction]
+    P --> L[Ollama]
+    L --> A[Answer + Sources]
+
+Document retrieval is explicitly filtered by user_id, keeping vector search scoped to the authenticated user.
+
+The generated prompt instructs the model to answer from the retrieved document context and explicitly acknowledge when the provided documents do not contain the answer.
+
+⸻
+
+🌐 Web Search
+
+The /search/ endpoint integrates with the Tavily API to retrieve current information from the internet.
+
+User Query
+    │
+    ▼
+Tavily Search
+    │
+    ▼
+Search Results
+    │
+    ▼
+Context Construction
+    │
+    ▼
+Ollama
+    │
+    ▼
+Generated Answer + Sources
+
+The search results are passed to Ollama as context rather than asking the model to generate an answer without external information.
+
+⸻
+
+▶️ YouTube Summarization
+
+The YouTube service retrieves video transcripts using youtube-transcript-api and processes the resulting text for AI summarization.
+
+YouTube URL
+    │
+    ▼
+Video ID
+    │
+    ▼
+Transcript
+    │
+    ▼
+Text Processing
+    │
+    ▼
+Ollama
+    │
+    ▼
+Summary
+
+The service is exposed through the YouTube API module.
+
+⸻
+
+⚡ Background Task Processing
+
+Long-running operations can be delegated from the API to an ARQ worker through Redis.
+
+flowchart LR
+    API[FastAPI] -->|enqueue job| Redis[(Redis)]
+    Redis --> Worker[ARQ Worker]
+    Worker --> Task[Background Task]
+
+The Docker Compose environment runs the API and ARQ worker as separate services.
+
+The application creates an ARQ connection pool during its FastAPI lifespan and uses Redis as the queue infrastructure.
+
+⸻
+
+🔐 Authentication & Security
+
+Authentication is implemented using JWT.
+
+The authentication layer includes:
+
+* user registration
+* password hashing with bcrypt
+* JWT access tokens
+* token expiration
+* authenticated FastAPI dependencies
+* protected endpoints
+* user ownership checks
+* user-scoped vector retrieval
+* rate limiting on selected AI-heavy endpoints
+* centralized application error handling
+
+Passwords are hashed before being stored in PostgreSQL.
+
+The application also uses a centralized AppError exception handler for consistent API error responses.
+
+⸻
+
+🚦 Rate Limiting
+
+Selected AI-intensive endpoints use a Redis-backed rate limiter.
+
+For example, document question answering and web search are currently limited to:
+
+3 requests / 60 seconds
+
+This is implemented through FastAPI dependencies.
+
+⸻
+
+🗄️ Data Layer
+
+The relational data layer uses:
+
+* PostgreSQL
+* SQLAlchemy async
+* asyncpg
+* Alembic
+* repository classes
+
+The repository layer separates database access from the API and service layers.
+
+The project contains repositories for application entities such as users, conversations, messages, and memories.
+
+⸻
+
+🧩 Project Structure
+
 sahra-ai/
-├── alembic/                      # Database migration scripts & environments
-│   ├── versions/                 # Revision scripts (Users, Chat, Memory)
-│   └── env.py                    # Async migration setup
-├── src/                          # Application source code
-│   ├── api/                      # REST & WebSocket Route Controllers
-│   │   ├── auth.py               # Registration & JWT Authentication
-│   │   ├── chat.py               # WebSocket chat handler & conversation history
-│   │   ├── deps.py               # FastAPI Dependencies & RateLimiter
-│   │   ├── documents.py          # Document RAG upload & QA
-│   │   ├── memory.py             # Long-term memory CRUD
-│   │   ├── search.py             # Tavily Web search integration
-│   │   ├── tasks.py              # ARQ background task management
-│   │   └── youtube.py            # YouTube transcript & summarization
-│   ├── core/                     # Core system configurations & settings
-│   │   ├── config.py             # Pydantic Settings & environment parsing
-│   │   ├── exceptions.py         # AppError custom exception handling
-│   │   ├── logger.py             # Loguru structured logging setup
-│   │   └── security.py           # Password hashing (Bcrypt) & JWT signing
-│   ├── db/                       # Database engine & base models
-│   │   └── database.py           # SQLAlchemy async session factory
-│   ├── models/                   # SQLAlchemy ORM Data Models
-│   │   ├── chat.py               # Conversation & Message entities
-│   │   ├── memory.py             # UserMemory entity
-│   │   └── user.py               # User & Profile entities
-│   ├── repositories/             # Data Access Object (DAO) Pattern
-│   │   ├── base.py               # Generic CRUD Repository
-│   │   ├── chat.py               # Conversation & Message repos
-│   │   ├── memory_repo.py        # User Memory repo
-│   │   └── user_repo.py          # User authentication repo
-│   ├── schemas/                  # Pydantic Schemas (Request/Response models)
-│   │   ├── chat.py               # Chat responses & details
-│   │   ├── documents.py          # RAG document schemas
-│   │   ├── memory.py             # Memory payload schemas
-│   │   ├── pagination.py         # Generic Page[T] pagination builder
-│   │   ├── search.py             # Search request/response models
-│   │   ├── user.py               # Auth & User DTOs
-│   │   └── youtube.py            # YouTube summary models
-│   ├── services/                 # Business Logic & External Integrations
-│   │   ├── document_parser.py    # Multi-format text extractor (PDF, DOCX, TXT)
-│   │   ├── search.py             # Tavily Web Search service
-│   │   ├── tasks.py              # ARQ task definitions
-│   │   ├── user_service.py       # User management logic
-│   │   ├── vector_db.py          # ChromaDB & Ollama Embeddings manager
-│   │   └── youtube.py            # Subtitle extractor & timecoding service
-│   └── main.py                   # FastAPI Application entry point & Lifespan
-├── test_client/                  # Client test interfaces
-│   └── index.html                # Tailwind CSS live WebSocket chat UI demo
-├── tests/                        # Comprehensive Async Test Suite
-│   ├── conftest.py               # Pytest fixtures (In-memory SQLite setup)
-│   └── test_auth.py              # Authentication test cases
-├── .env                          # Environment configuration variables
-├── alembic.ini                   # Alembic configuration file
-├── docker-compose.yml            # Multi-container orchestrator configuration
-├── Dockerfile                    # Python 3.11 container image builder
-├── pytest.ini                    # Pytest settings
-└── requirements.txt              # Python project dependencies
-```
+│
+├── alembic/
+│   ├── versions/
+│   └── env.py
+│
+├── src/
+│   ├── api/
+│   │   ├── auth.py
+│   │   ├── chat.py
+│   │   ├── documents.py
+│   │   ├── memory.py
+│   │   ├── search.py
+│   │   ├── tasks.py
+│   │   └── youtube.py
+│   │
+│   ├── core/
+│   │   ├── config.py
+│   │   ├── exceptions.py
+│   │   ├── logger.py
+│   │   └── security.py
+│   │
+│   ├── db/
+│   │   └── database.py
+│   │
+│   ├── models/
+│   │   ├── chat.py
+│   │   ├── memory.py
+│   │   └── user.py
+│   │
+│   ├── repositories/
+│   │   ├── base.py
+│   │   ├── chat_repo.py
+│   │   ├── memory_repo.py
+│   │   └── user_repo.py
+│   │
+│   ├── schemas/
+│   │   ├── chat.py
+│   │   ├── documents.py
+│   │   ├── memory.py
+│   │   ├── pagination.py
+│   │   ├── search.py
+│   │   ├── user.py
+│   │   └── youtube.py
+│   │
+│   ├── services/
+│   │   ├── document_parser.py
+│   │   ├── search.py
+│   │   ├── tasks.py
+│   │   ├── user_service.py
+│   │   ├── vector_db.py
+│   │   └── youtube.py
+│   │
+│   └── main.py
+│
+├── test_client/
+│   └── index.html
+│
+├── tests/
+│   ├── conftest.py
+│   └── test_auth.py
+│
+├── chroma_data/
+├── docker-compose.yml
+├── Dockerfile
+├── alembic.ini
+├── pytest.ini
+├── requirements.txt
+└── README.md
 
----
+⸻
 
-## 🛠️ Tech Stack & Libraries
+🛠️ Technology Stack
 
-| Domain | Technology | Description |
-| :--- | :--- | :--- |
-| **Framework** | [FastAPI](https://fastapi.tiangolo.com/) | Modern, high-performance async Python web framework |
-| **Database** | [PostgreSQL 15](https://www.postgresql.org/) | Relational database with async driver (`asyncpg`) |
-| **ORM & Migrations** | [SQLAlchemy 2.0](https://www.sqlalchemy.org/) + [Alembic](https://alembic.sqlalchemy.org/) | Async ORM mapping & schema migration management |
-| **Cache & Queue** | [Redis 7](https://redis.io/) + [ARQ](https://github.com/samuelcolvin/arq) | High-speed caching, rate limiting, and background task processing |
-| **Vector DB (RAG)** | [ChromaDB](https://www.trychroma.com/) | Embeddings vector store for semantic document search |
-| **LLM Inference** | [Ollama](https://ollama.ai/) | Local LLM host runner (`llama3.1`, `nomic-embed-text`) |
-| **Validation** | [Pydantic v2](https://docs.pydantic.dev/) | Strict data validation & settings management |
-| **Auth & Security** | [Bcrypt](https://pypi.org/project/bcrypt/) + [PyJWT](https://pyjwt.readthedocs.io/) | Secure password hashing & JWT token handling |
-| **Document Parsing** | [PyMuPDF](https://pymupdf.readthedocs.io/) + [python-docx](https://python-docx.readthedocs.io/) | PDF & Word document text parsing |
-| **Testing** | [Pytest](https://docs.pytest.org/) + [pytest-asyncio](https://github.com/pytest-dev/pytest-asyncio) | Asynchronous test framework with SQLite in-memory driver |
+Layer	Technology
+Language	Python 3.11
+API Framework	FastAPI
+Server	Uvicorn
+API Communication	REST + WebSockets
+Database	PostgreSQL
+Database Driver	asyncpg
+ORM	SQLAlchemy
+Migrations	Alembic
+Authentication	JWT
+Password Hashing	bcrypt
+LLM Runtime	Ollama
+Embeddings	Ollama nomic-embed-text
+Vector Database	ChromaDB
+Web Search	Tavily
+Task Queue	ARQ
+Queue / Rate Limiting	Redis
+HTTP Client	HTTPX
+Logging	Loguru
+Document Parsing	PyMuPDF + python-docx
+YouTube Transcripts	youtube-transcript-api
+Testing	Pytest + pytest-asyncio + HTTPX
+Test Database	SQLite + aiosqlite
+Containers	Docker + Docker Compose
 
----
+⸻
 
-## 🚀 Getting Started
+📡 API Overview
 
-### Prerequisites
+Authentication
 
-* **Docker** & **Docker Compose** installed.
-* **Ollama** running locally or accessible on your network.
-  ```bash
-  # Pull required models in Ollama
-  ollama pull llama3.1
-  ollama pull nomic-embed-text
-  ```
+POST /auth/register
+POST /auth/login
 
----
+Chat
 
-### Quick Start with Docker Compose
+WS   /chat/ws/{conversation_id}
+GET  /chat/conversations
+GET  /chat/conversations/{conversation_id}
+GET  /chat/conversations/{conversation_id}/messages
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/your-username/sahra-ai.git
-   cd sahra-ai
-   ```
+Memory
 
-2. **Configure Environment Variables**:
-   Create a `.env` file in the root directory:
-   ```env
-   PROJECT_NAME="Sahra AI"
-   VERSION="1.0.0"
-   DATABASE_URL="postgresql+asyncpg://postgres:password@db:5432/sahra_db"
-   SECRET_KEY="your_super_secret_production_key"
-   ALGORITHM="HS256"
-   ACCESS_TOKEN_EXPIRE_MINUTES=1440
-   REDIS_URL="redis://redis:6379/0"
-   OLLAMA_URL="http://host.docker.internal:11434"
-   OLLAMA_MODEL="llama3.1"
-   TAVILY_API_KEY="tvly-your-tavily-api-key"
-   ```
+GET    /memory/
+POST   /memory/
+DELETE /memory/{memory_id}
 
-3. **Build and Run Containers**:
-   ```bash
-   docker-compose up --build -d
-   ```
+Documents / RAG
 
-4. **Verify Application Status**:
-   * **API Swagger Docs**: Visit `http://localhost:8000/docs`
-   * **Health Check**: `curl http://localhost:8000/health`
+POST /documents/upload
+POST /documents/ask
 
----
+Web Search
 
-### Manual Local Development Setup
+POST /search/
 
-1. **Create Virtual Environment**:
-   ```bash
-   python3.11 -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
+YouTube
 
-2. **Install Dependencies**:
-   ```bash
-   pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
+POST /youtube/summary
 
-3. **Start Required Services (PostgreSQL & Redis)**:
-   ```bash
-   docker run -d --name sahra_db -p 5432:5432 -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password -e POSTGRES_DB=sahra_db postgres:15-alpine
-   docker run -d --name sahra_redis -p 6379:6379 redis:7-alpine
-   ```
+Background Tasks
 
-4. **Run Database Migrations**:
-   ```bash
-   alembic upgrade head
-   ```
+POST /tasks/submit
+GET  /tasks/status/{task_id}
 
-5. **Start API Server & ARQ Worker**:
-   ```bash
-   # Terminal 1: API Server
-   uvicorn src.main:app --host 127.0.0.1 --port 8000 --reload
+Interactive API documentation is available through FastAPI’s Swagger UI:
 
-   # Terminal 2: ARQ Worker
-   arq src.services.tasks.WorkerSettings
-   ```
+http://localhost:8000/docs
 
----
+⸻
 
-## 📡 API Endpoint Overview
+🖥️ WebSocket Demo Client
 
-### 🔑 Authentication (`/auth`)
-* `POST /auth/register` — Register a new user account.
-* `POST /auth/login` — Authenticate user and issue JWT Bearer Access Token.
+The repository includes a minimal browser-based WebSocket client:
 
-### 💬 Chat & WebSockets (`/chat`)
-* `WS /chat/ws/{conversation_id}?token={jwt_token}` — Real-time bidirectional chat stream. (Set `conversation_id=0` to initialize a new chat session).
-* `GET /chat/conversations?page=1&size=20` — Paginated list of user conversation sessions.
-* `GET /chat/conversations/{conversation_id}` — Get details of a specific conversation.
-* `GET /chat/conversations/{conversation_id}/messages?page=1&size=50` — Infinite-scroll message history pagination.
+test_client/index.html
 
-### 🧠 User Memory (`/memory`)
-* `GET /memory/` — List all remembered facts about the active user.
-* `POST /memory/` — Add a new fact to the user's permanent memory bank.
-* `DELETE /memory/{memory_id}` — Remove a memory fact.
+The client connects to the chat WebSocket using a JWT token and displays streamed assistant responses as they arrive.
 
-### 📄 Document Intelligence / RAG (`/documents`)
-* `POST /documents/upload` — Parse and index a file (`.pdf`, `.docx`, `.txt`) into ChromaDB.
-* `POST /documents/ask` — Semantic Q&A over uploaded documents with citations.
+This provides a simple way to manually test the real-time chat backend without a separate frontend application.
 
-### 🎥 YouTube AI (`/youtube`)
-* `POST /youtube/summary` — Process YouTube link and produce timestamped summaries via Map-Reduce.
+⸻
 
-### 🌐 Web Search AI (`/search`)
-* `POST /search/` — Live web search synthesis powered by Tavily API.
+🧪 Testing
 
-### ⚡ Background Tasks (`/tasks`)
-* `POST /tasks/submit` — Submit heavy background jobs to the ARQ worker queue.
-* `GET /tasks/status/{task_id}` — Poll background job execution status and results.
+The test suite uses an isolated asynchronous SQLite database instead of the production PostgreSQL database.
 
----
+The testing setup includes:
 
-## 💻 Live Web Chat Client Demo
+* pytest
+* pytest-asyncio
+* httpx.AsyncClient
+* ASGITransport
+* SQLAlchemy async engine
+* dependency overrides for the FastAPI database session
+* in-memory SQLite with aiosqlite
 
-Sahra AI comes with a built-in lightweight frontend demo located in `test_client/index.html`.
+Run the tests with:
 
-1. Open `test_client/index.html` in any browser.
-2. Obtain a JWT Access Token from Swagger (`/auth/login`).
-3. Paste the token into the input field at the top.
-4. Experience real-time token streaming and dynamic chat header generation!
-
----
-
-## 🧪 Running Tests
-
-The test suite uses **SQLite in-memory database (`aiosqlite`)** and **HTTPX AsyncClient** to run isolated, lightning-fast tests without affecting production databases.
-
-```bash
-# Run all unit and integration tests
-pytest
-
-# Run tests with verbose output
 pytest -v
-```
 
----
+Example:
 
-## 🛡️ Security & Quality Standards
+pytest tests/test_auth.py -v
 
-* **Password Protection**: Uses native `bcrypt` direct hashing to eliminate legacy dependencies.
-* **Database Isolation**: Foreign key cascades and indexed primary keys across all tables.
-* **Custom Exception Handling**: Unified `AppError` response structure with clean status codes.
-* **Structured Logging**: Contextual logs powered by `Loguru` with colorized terminal formatting.
+⸻
 
----
+🐳 Docker Compose
 
-## 📄 License
+The project includes a Docker Compose environment with separate services for:
 
-This project is open-source software licensed under the **MIT License**.
+┌─────────────────────┐
+│      FastAPI        │
+│        API          │
+└──────────┬──────────┘
+           │
+           ├──────────────► PostgreSQL
+           │
+           └──────────────► Redis
+                              │
+                              ▼
+                       ┌─────────────┐
+                       │ ARQ Worker  │
+                       └─────────────┘
+
+PostgreSQL and Redis include health checks.
+
+The API service waits for both dependencies and runs:
+
+alembic upgrade head
+
+before starting Uvicorn.
+
+ChromaDB data is persisted through the mounted chroma_data directory.
+
+⸻
+
+🚀 Getting Started
+
+Prerequisites
+
+* Python 3.11
+* Docker
+* Docker Compose
+* Ollama
+* A configured Ollama model
+* Tavily API key for web search functionality
+
+1. Clone
+
+git clone https://github.com/<your-username>/sahra-ai.git
+cd sahra-ai
+
+2. Configure environment
+
+Create a .env file:
+
+DATABASE_URL=postgresql+asyncpg://postgres:password@db:5432/sahra_db
+REDIS_URL=redis://redis:6379/0
+SECRET_KEY=change_me
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=1440
+OLLAMA_URL=http://host.docker.internal:11434
+OLLAMA_MODEL=your-model
+TAVILY_API_KEY=your-api-key
+
+Do not commit real credentials or API keys.
+
+3. Start the infrastructure
+
+docker compose up --build
+
+The Compose configuration starts:
+
+* PostgreSQL
+* Redis
+* FastAPI
+* ARQ worker
+
+4. Configure Ollama
+
+Make sure Ollama is running and the model configured in OLLAMA_MODEL is available.
+
+For example:
+
+ollama pull llama3.1
+
+The project also uses:
+
+nomic-embed-text
+
+for document embeddings.
+
+5. Open the API
+
+After startup:
+
+Swagger UI
+http://localhost:8000/docs
+
+⸻
+
+🔧 Configuration
+
+The application configuration is controlled through environment variables.
+
+Variable	Purpose
+DATABASE_URL	PostgreSQL connection string
+REDIS_URL	Redis connection string
+SECRET_KEY	JWT signing secret
+ALGORITHM	JWT signing algorithm
+ACCESS_TOKEN_EXPIRE_MINUTES	JWT expiration
+OLLAMA_URL	Ollama API address
+OLLAMA_MODEL	LLM model used for generation
+TAVILY_API_KEY	Tavily API credential
+
+⸻
+
+🧱 Engineering Approach
+
+The project focuses on practical backend engineering patterns around AI workloads:
+
+* asynchronous Python I/O
+* FastAPI dependency injection
+* REST API design
+* WebSocket communication
+* layered application architecture
+* repository-based database access
+* SQLAlchemy async sessions
+* database migrations with Alembic
+* local LLM inference
+* vector embeddings and semantic retrieval
+* user-scoped RAG
+* external API integration
+* Redis-backed background processing
+* centralized error handling
+* structured logging
+* isolated asynchronous API tests
+* Dockerized development environment
+
+The goal is to keep AI functionality integrated with conventional backend engineering rather than treating the application as a thin LLM API wrapper.
+
+⸻
+
+📌 Project Status
+
+Functional development / portfolio project.
+
+The repository currently contains the backend implementation, authentication system, persistent chat and memory, document RAG, vector storage, web search integration, YouTube processing, Redis/ARQ background infrastructure, Docker configuration, WebSocket demo client, database migrations, and automated tests.
+
+The project is intended to demonstrate practical experience building an asynchronous Python backend around AI and retrieval workloads.
+
+⸻
+
+⚠️ Production Considerations
+
+This repository is a development/portfolio project rather than a claim of production deployment readiness.
+
+A production deployment would additionally require appropriate:
+
+* secret management
+* HTTPS and secure network configuration
+* production CORS configuration
+* database credentials and access policies
+* monitoring and metrics
+* CI/CD
+* logging and observability infrastructure
+* resource limits for LLM workloads
+* broader integration and end-to-end test coverage
+* deployment-specific hardening
+
+⸻
+
+📄 License
+
+No license is currently specified in the repository.
+
+⸻
+
+<p align="center">
+  <strong>Sahra AI</strong><br>
+  A modular asynchronous backend for self-hosted AI, retrieval, memory, and background processing.
+</p>
