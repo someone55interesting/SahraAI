@@ -16,3 +16,6 @@ __pycache__/
 
 # Конфигурации и секреты (понадобятся на следующем этапе)
 .env
+.venv/
+.pytest_cache/
+chroma_data/

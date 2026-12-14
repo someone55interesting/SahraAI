@@ -9,6 +9,9 @@ class WebSearchService:
         """
         Ищет информацию в интернете через официальный API Tavily.
         """
+        if not settings.TAVILY_API_KEY:
+            raise AppError("Web search requires a Tavily API key", status_code=503)
+
         logger.info(f"Запрос в Tavily AI по теме: '{query}'")
         
         url = "https://api.tavily.com/search"

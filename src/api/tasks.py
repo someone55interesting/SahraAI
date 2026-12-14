@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Request
-from arq.jobs import Job, JobStatus
+from arq.jobs import Job, JobResult, JobStatus
 from src.api.deps import get_current_user
 from src.models.user import User
 from loguru import logger
@@ -43,30 +43,31 @@ async def get_task_status(
     # Инициализируем объект задачи по её ID
     job = Job(task_id, redis=arq_pool)
     
-    # Запрашиваем актуальный статус у Redis
+    job_info = await job.info()
+    if (
+        job_info is None
+        or job_info.function != "process_heavy_ai_task"
+        or len(job_info.args) != 2
+        or job_info.args[1] != current_user.id
+    ):
+        return {"task_id": task_id, "status": "not_found", "result": None}
+
+    if isinstance(job_info, JobResult):
+        return {
+            "task_id": task_id,
+            "status": "completed" if job_info.success else "failed",
+            "result": job_info.result if job_info.success else None,
+        }
+
     status = await job.status()
-    
-    # Если задача вообще не найдена в Redis
-    if status == JobStatus.not_found:
-        return {
-            "task_id": task_id,
-            "status": "not_found",
-            "result": None
-        }
-    
-    # Если задача еще в очереди или выполняется
-    if status != JobStatus.complete:
-        return {
-            "task_id": task_id,
-            "status": status.value,  # вернет "queued" или "in_progress"
-            "result": None
-        }
-        
-    # Если задача успешно завершена, забираем результат
-    job_info = await job.result_info()
-    
-    return {
-        "task_id": task_id,
-        "status": "completed",
-        "result": job_info.result if job_info else None
-    }
+    # The job can complete between reading its metadata and checking queue status.
+    if status == JobStatus.complete:
+        result = await job.result_info()
+        if result is not None:
+            return {
+                "task_id": task_id,
+                "status": "completed" if result.success else "failed",
+                "result": result.result if result.success else None,
+            }
+        status = JobStatus.not_found
+    return {"task_id": task_id, "status": status.value, "result": None}
